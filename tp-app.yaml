@@ -1,0 +1,64 @@
+#  database: postgresql://app:lD73dgjlQtGb1O3kbfctJxxtTC7UgPHPnIBONVWZdS9ToOugfJ2Gl948IYGyadTN@pg-rw.tp-app:5432/app
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tp-app
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: tp-app
+  template:
+    metadata:
+      labels:
+        app: tp-app
+    spec:
+      containers:
+      - name: tp-app
+        image: slappyslap/tp-app:v1.0.0
+        #command: ["/app", "migrate"]
+        lifecycle:
+          postStart:
+            exec:
+              command: ["/app", "migrate"]
+        volumeMounts:
+          - name: app-volume
+            mountPath: /data
+          - name: config-app
+            mountPath: /etc/tp-app/welcome.txt
+            subPath: welcome.txt
+        env: 
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: database
+        - name: ADMIN_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: token
+        - name: APP_TITLE
+          value: 'linux > windows'
+        ports:
+        - containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          initialDelaySeconds: 2
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+      volumes:
+        - name: app-volume
+          persistentVolumeClaim:
+            claimName: app-pvc
+        - name: config-app
+          configMap: 
+            name: app-config
+
